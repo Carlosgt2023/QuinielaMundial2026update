@@ -71,11 +71,23 @@ function initSchema() {
     );
   `);
 
+  ensureMatchColumns();
+
   const count = db.exec("SELECT COUNT(*) as c FROM matches")[0]?.values[0][0];
   if (!count || count === 0) {
     seedMatches();
   }
+  // Fase eliminatoria: idempotente, no sobrescribe partidos ya existentes.
+  seedKnockout();
   save();
+}
+
+// Agrega columnas para la etiqueta de llave (ej. "2º Grupo A", "Ganador Partido 74").
+// Solo aplica para partidos de eliminatorias; en fase de grupos quedan en NULL.
+function ensureMatchColumns() {
+  const cols = (db.exec("PRAGMA table_info(matches)")[0]?.values || []).map(r => r[1]);
+  if (!cols.includes('home_label')) db.run("ALTER TABLE matches ADD COLUMN home_label TEXT");
+  if (!cols.includes('away_label')) db.run("ALTER TABLE matches ADD COLUMN away_label TEXT");
 }
 
 function seedMatches() {
@@ -172,6 +184,65 @@ function seedMatches() {
   matches.forEach(m => stmt.run(m));
   stmt.free();
   console.log('[DB] Partidos sembrados correctamente.');
+}
+
+// Fase eliminatoria (partidos 73–104). Los nombres de las selecciones (home/away)
+// se crean vacíos porque aún no se conocen; solo el admin los completa. La etiqueta
+// de llave (home_label/away_label) indica de qué clasificado proviene cada equipo.
+// Etapas: R32=Dieciseisavos, R16=Octavos, QF=Cuartos, SF=Semifinales,
+//         TP=Tercer puesto, F=Final.
+function seedKnockout() {
+  const ko = [
+    // [id, etapa, fecha, etiqueta_local, etiqueta_visitante]
+    // Dieciseisavos de final
+    [73,'R32','Jun 28','2º Grupo A','2º Grupo B'],
+    [74,'R32','Jun 29','1º Grupo E','3º Grupo A/B/C/D/F'],
+    [75,'R32','Jun 29','1º Grupo F','2º Grupo C'],
+    [76,'R32','Jun 29','1º Grupo C','2º Grupo F'],
+    [77,'R32','Jun 30','1º Grupo I','3º Grupo C/D/F/G/H'],
+    [78,'R32','Jun 30','2º Grupo E','2º Grupo I'],
+    [79,'R32','Jun 30','1º Grupo A','3º Grupo C/E/F/H/I'],
+    [80,'R32','Jul 1','1º Grupo L','3º Grupo E/H/I/J/K'],
+    [81,'R32','Jul 1','1º Grupo D','3º Grupo B/E/F/I/J'],
+    [82,'R32','Jul 1','1º Grupo G','3º Grupo A/E/H/I/J'],
+    [83,'R32','Jul 2','2º Grupo K','2º Grupo L'],
+    [84,'R32','Jul 2','1º Grupo H','2º Grupo J'],
+    [85,'R32','Jul 2','1º Grupo B','3º Grupo E/F/G/I/J'],
+    [86,'R32','Jul 3','1º Grupo J','2º Grupo H'],
+    [87,'R32','Jul 3','1º Grupo K','3º Grupo D/E/I/J/L'],
+    [88,'R32','Jul 3','2º Grupo D','2º Grupo G'],
+    // Octavos de final
+    [89,'R16','Jul 4','Ganador Partido 74','Ganador Partido 77'],
+    [90,'R16','Jul 4','Ganador Partido 73','Ganador Partido 75'],
+    [91,'R16','Jul 5','Ganador Partido 76','Ganador Partido 78'],
+    [92,'R16','Jul 5','Ganador Partido 79','Ganador Partido 80'],
+    [93,'R16','Jul 6','Ganador Partido 83','Ganador Partido 84'],
+    [94,'R16','Jul 6','Ganador Partido 81','Ganador Partido 82'],
+    [95,'R16','Jul 7','Ganador Partido 86','Ganador Partido 88'],
+    [96,'R16','Jul 7','Ganador Partido 85','Ganador Partido 87'],
+    // Cuartos de final
+    [97,'QF','Jul 9','Ganador Partido 89','Ganador Partido 90'],
+    [98,'QF','Jul 10','Ganador Partido 93','Ganador Partido 94'],
+    [99,'QF','Jul 11','Ganador Partido 91','Ganador Partido 92'],
+    [100,'QF','Jul 11','Ganador Partido 95','Ganador Partido 96'],
+    // Semifinales
+    [101,'SF','Jul 14','Ganador Partido 97','Ganador Partido 98'],
+    [102,'SF','Jul 15','Ganador Partido 99','Ganador Partido 100'],
+    // Tercer puesto
+    [103,'TP','Jul 18','Perdedor Partido 101','Perdedor Partido 102'],
+    // Final
+    [104,'FIN','Jul 19','Ganador Partido 101','Ganador Partido 102'],
+  ];
+
+  const stmt = db.prepare(
+    "INSERT OR IGNORE INTO matches (id, group_name, home, away, match_date, home_label, away_label) VALUES (?,?,?,?,?,?,?)"
+  );
+  ko.forEach(m => stmt.run([m[0], m[1], '', '', m[2], m[3], m[4]]));
+  stmt.free();
+  // Reparación: una versión previa pudo sembrar la Final con código 'F', que
+  // colisiona con el Grupo F. Reasigna ese partido a 'FIN' sin afectar al grupo.
+  db.run("UPDATE matches SET group_name = 'FIN' WHERE id = 104 AND group_name = 'F'");
+  console.log('[DB] Partidos de eliminatorias verificados.');
 }
 
 function all(sql, params = []) {

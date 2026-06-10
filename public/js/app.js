@@ -149,6 +149,24 @@ const AVATAR_COLORS = [
 
 const GROUPS = ['A','B','C','D','E','F','G','H','I','J','K','L'];
 
+/* Etapas del torneo. Las 12 primeras son la fase de grupos; el resto, eliminatorias.
+   - code:  identificador guardado en matches.group_name
+   - label: título completo (encabezados, detalle)
+   - short: texto corto para las pestañas (pills) */
+const STAGES = [
+  ...GROUPS.map(g => ({ code: g, label: `Grupo ${g}`, short: `Grupo ${g}` })),
+  { code: 'R32', label: 'Dieciseisavos de final', short: '16avos' },
+  { code: 'R16', label: 'Octavos de final',       short: 'Octavos' },
+  { code: 'QF',  label: 'Cuartos de final',        short: 'Cuartos' },
+  { code: 'SF',  label: 'Semifinales',             short: 'Semis' },
+  { code: 'TP',  label: 'Tercer puesto',           short: '3er puesto' },
+  { code: 'FIN', label: 'Final',                   short: 'Final' },
+];
+
+const stageLabel = (code) => (STAGES.find(s => s.code === code)?.label) || code;
+/* Es eliminatoria todo lo que no sea un grupo A–L (nombres de selección editables por admin). */
+const isKnockout = (code) => !GROUPS.includes(code);
+
 const App = (() => {
   /* ── State ─────────────────────────────────────────── */
   let state = {
@@ -295,11 +313,11 @@ const App = (() => {
           onclick="App.selectForecastParticipant('${p.id}')">${esc(p.name)}</button>
       `).join('');
 
-    // Group tabs
+    // Stage tabs (grupos + eliminatorias)
     document.getElementById('forecast-group-tabs').innerHTML =
-      GROUPS.map(g => `
-        <button class="pill ${g === state.selForecastGroup ? 'active' : ''}"
-          onclick="App.selectForecastGroup('${g}')">Grupo ${g}</button>
+      STAGES.map(s => `
+        <button class="pill ${s.code === state.selForecastGroup ? 'active' : ''}"
+          data-code="${s.code}" onclick="App.selectForecastGroup('${s.code}')">${s.short}</button>
       `).join('');
 
     await loadForecastMatches();
@@ -323,7 +341,7 @@ const App = (() => {
       const readOnly = !Auth.isAdmin();
       const roAttr = readOnly ? 'disabled' : 'onchange="App.saveForecast(this)"';
       let html = `<div class="matches-card">
-        <div class="matches-card-header"><i class="fa-solid fa-layer-group"></i> Vaticinios — Grupo ${g}</div>`;
+        <div class="matches-card-header"><i class="fa-solid fa-layer-group"></i> Vaticinios — ${stageLabel(g)}</div>`;
 
       matches.forEach(m => {
         const fc = fcMap[m.id] || {};
@@ -334,7 +352,7 @@ const App = (() => {
         const realStr = hasResult ? `${m.real_home}:${m.real_away}` : '-';
 
         html += `<div class="match-row">
-          <div class="team-name team-home">${esc(m.home)}</div>
+          ${teamCell(m, 'home')}
           <div class="score-input-group">
             <input type="number" min="0" max="30" value="${fc.home ?? ''}" placeholder="-"
               data-pid="${pId}" data-mid="${m.id}" data-side="home" ${roAttr} />
@@ -342,7 +360,7 @@ const App = (() => {
             <input type="number" min="0" max="30" value="${fc.away ?? ''}" placeholder="-"
               data-pid="${pId}" data-mid="${m.id}" data-side="away" ${roAttr} />
           </div>
-          <div class="team-name team-away">${esc(m.away)}</div>
+          ${teamCell(m, 'away')}
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
             ${badgeHtml}
@@ -379,9 +397,9 @@ const App = (() => {
       ? 'Ingresa los marcadores oficiales para calcular puntos'
       : 'Marcadores oficiales de los partidos';
     document.getElementById('results-group-tabs').innerHTML =
-      GROUPS.map(g => `
-        <button class="pill ${g === state.selResultGroup ? 'active' : ''}"
-          onclick="App.selectResultGroup('${g}')">Grupo ${g}</button>
+      STAGES.map(s => `
+        <button class="pill ${s.code === state.selResultGroup ? 'active' : ''}"
+          data-code="${s.code}" onclick="App.selectResultGroup('${s.code}')">${s.short}</button>
       `).join('');
     await loadResultMatches();
   };
@@ -395,13 +413,18 @@ const App = (() => {
       const matches = await api('GET', `/matches?group=${g}`);
       const readOnly = !Auth.isAdmin();
       const roAttr = readOnly ? 'disabled' : 'onchange="App.saveResult(this)"';
+      // Solo el admin puede nombrar las selecciones, y solo en eliminatorias.
+      const editTeams = Auth.isAdmin() && isKnockout(g);
       let html = `<div class="matches-card">
-        <div class="matches-card-header"><i class="fa-solid fa-futbol"></i> Resultados reales — Grupo ${g}</div>`;
+        <div class="matches-card-header"><i class="fa-solid fa-futbol"></i> Resultados reales — ${stageLabel(g)}</div>`;
+      if (editTeams) {
+        html += `<div class="stage-hint"><i class="fa-solid fa-circle-info"></i> Escribe las selecciones clasificadas en cada llave; los participantes verán esos nombres en sus vaticinios.</div>`;
+      }
 
       matches.forEach(m => {
         const played = m.real_home !== null && m.real_away !== null;
         html += `<div class="match-row">
-          <div class="team-name team-home">${esc(m.home)}</div>
+          ${teamCell(m, 'home', editTeams)}
           <div class="score-input-group">
             <input type="number" min="0" max="30" value="${played ? m.real_home : ''}" placeholder="-"
               data-mid="${m.id}" data-side="home" ${roAttr} />
@@ -409,7 +432,7 @@ const App = (() => {
             <input type="number" min="0" max="30" value="${played ? m.real_away : ''}" placeholder="-"
               data-mid="${m.id}" data-side="away" ${roAttr} />
           </div>
-          <div class="team-name team-away">${esc(m.away)}</div>
+          ${teamCell(m, 'away', editTeams)}
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
             <span>
@@ -443,6 +466,15 @@ const App = (() => {
       // Bust forecast cache so scores refresh
       forecastCache = {};
       toast('Resultado guardado ✓', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  // Guarda el nombre de una selección de eliminatorias (solo admin).
+  const saveTeam = async (input) => {
+    const { mid, side } = input.dataset;
+    try {
+      await api('PUT', `/matches/${mid}/teams`, { [side]: input.value.trim() });
+      toast('Selección actualizada ✓', 'success');
     } catch (e) { toast(e.message, 'error'); }
   };
 
@@ -507,7 +539,7 @@ const App = (() => {
       html += `</tbody></table></div>
         <div class="progress-wrap">
           <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <div class="progress-label"><span>Progreso fase de grupos</span><span>${pct}%</span></div>
+          <div class="progress-label"><span>Progreso del torneo</span><span>${pct}%</span></div>
         </div>`;
 
       wrap.innerHTML = html;
@@ -589,16 +621,17 @@ const App = (() => {
       });
 
       let html = '';
-      GROUPS.forEach(g => {
+      STAGES.forEach(s => {
+        const g = s.code;
         if (!byGroup[g]) return;
         html += `<div class="matches-card">
-          <div class="matches-card-header"><i class="fa-solid fa-layer-group"></i> Grupo ${g}</div>`;
+          <div class="matches-card-header"><i class="fa-solid fa-layer-group"></i> ${s.label}</div>`;
         byGroup[g].forEach(d => {
           const { match: m, forecast: fc, score } = d;
           const hasResult = m.real_home !== null && m.real_away !== null;
           const hasFc = fc && fc.home !== null && fc.away !== null;
           html += `<div class="detail-match-row">
-            <div class="team-name team-home">${esc(m.home)}</div>
+            ${teamCell(m, 'home')}
             <div class="score-box forecast">
               <span class="lbl">Vaticio</span>
               <span class="val ${hasFc ? '' : 'pending-val'}">${hasFc ? `${fc.home}:${fc.away}` : '-'}</span>
@@ -607,7 +640,7 @@ const App = (() => {
               <span class="lbl">Real</span>
               <span class="val ${hasResult ? '' : 'pending-val'}">${hasResult ? `${m.real_home}:${m.real_away}` : '-'}</span>
             </div>
-            <div class="team-name team-away">${esc(m.away)}</div>
+            ${teamCell(m, 'away')}
             <div>${scoreBadge(score, hasResult)}</div>
           </div>`;
         });
@@ -642,6 +675,34 @@ const App = (() => {
   /* ── XSS escape ─────────────────────────────────────── */
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
+  /* ── Team cell ──────────────────────────────────────────
+     Renderiza el nombre de la selección. En eliminatorias muestra debajo la
+     etiqueta de llave (ej. "2º Grupo A"). Si `editable` (admin en Resultados de
+     eliminatorias), muestra un input para que el admin ingrese el equipo. */
+  const teamCell = (m, side, editable = false) => {
+    const sideClass = side === 'home' ? 'team-home' : 'team-away';
+    const name = (side === 'home' ? m.home : m.away) || '';
+    const label = (side === 'home' ? m.home_label : m.away_label) || '';
+
+    if (editable) {
+      const slot = label ? `<span class="team-slot">${esc(label)}</span>` : '';
+      return `<div class="team-name ${sideClass}">
+        <input class="team-name-input" type="text" value="${esc(name)}"
+          placeholder="${esc(label || 'Selección')}" maxlength="40"
+          data-mid="${m.id}" data-side="${side}" onchange="App.saveTeam(this)" />
+        ${slot}
+      </div>`;
+    }
+
+    // Sin equipo definido aún: mostramos la etiqueta de llave como referencia.
+    if (!name.trim()) {
+      const txt = label ? esc(label) : '—';
+      return `<div class="team-name ${sideClass} team-pending">${txt}</div>`;
+    }
+    const slot = label ? `<span class="team-slot">${esc(label)}</span>` : '';
+    return `<div class="team-name ${sideClass}">${esc(name)}${slot}</div>`;
+  };
+
   /* ── Selector callbacks ─────────────────────────────── */
   const selectForecastParticipant = async (id) => {
     state.selForecastParticipant = id;
@@ -657,7 +718,7 @@ const App = (() => {
   const selectForecastGroup = async (g) => {
     state.selForecastGroup = g;
     document.querySelectorAll('#forecast-group-tabs .pill').forEach(b => {
-      b.classList.toggle('active', b.textContent.trim() === `Grupo ${g}`);
+      b.classList.toggle('active', b.dataset.code === g);
     });
     await loadForecastMatches();
   };
@@ -665,7 +726,7 @@ const App = (() => {
   const selectResultGroup = async (g) => {
     state.selResultGroup = g;
     document.querySelectorAll('#results-group-tabs .pill').forEach(b => {
-      b.classList.toggle('active', b.textContent.trim() === `Grupo ${g}`);
+      b.classList.toggle('active', b.dataset.code === g);
     });
     await loadResultMatches();
   };
@@ -705,7 +766,7 @@ const App = (() => {
     addParticipant, removeParticipant,
     selectForecastParticipant, selectForecastGroup,
     selectResultGroup, selectDetailParticipant,
-    saveForecast, saveResult,
+    saveForecast, saveResult, saveTeam,
     loadStandings,
   };
 })();

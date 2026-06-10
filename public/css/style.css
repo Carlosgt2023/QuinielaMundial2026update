@@ -403,6 +403,54 @@ body {
 .team-home { text-align: right; }
 .team-away { text-align: left; }
 
+/* Selección aún no definida (eliminatorias): se muestra la etiqueta de llave atenuada */
+.team-name.team-pending { color: var(--text3); font-weight: 500; font-style: italic; }
+
+/* Etiqueta de llave (ej. "2º Grupo A", "Ganador Partido 74") bajo el nombre */
+.team-slot {
+  display: block;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--text3);
+  font-weight: 500;
+  margin-top: 2px;
+  font-style: italic;
+}
+
+/* Input para que el admin nombre las selecciones de eliminatorias.
+   Anula el ancho mínimo del input[type=text] global para encajar en la grilla. */
+.team-name-input {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'Barlow', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.team-name-input:focus { border-color: var(--gold); }
+.team-home .team-name-input { text-align: right; }
+.team-away .team-name-input { text-align: left; }
+
+/* Nota de ayuda para el admin en la fase eliminatoria */
+.stage-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font-size: 12px;
+  color: var(--text2);
+  background: rgba(0,188,212,0.06);
+  border-bottom: 1px solid var(--border);
+}
+.stage-hint i { color: var(--cyan); }
+
 .score-input-group {
   display: flex;
   align-items: center;

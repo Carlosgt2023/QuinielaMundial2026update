@@ -89,6 +89,22 @@ router.put('/matches/:id/result', requireAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Definir las selecciones de un partido (solo eliminatorias, solo admin).
+// Permite actualizar el nombre del equipo local y/o visitante cuando se conocen.
+router.put('/matches/:id/teams', requireAdmin, async (req, res) => {
+  try {
+    await db.getDb();
+    const { home, away } = req.body;
+    const sets = [], params = [];
+    if (home !== undefined) { sets.push('home = ?'); params.push(home === null ? '' : String(home).trim()); }
+    if (away !== undefined) { sets.push('away = ?'); params.push(away === null ? '' : String(away).trim()); }
+    if (!sets.length) return res.json({ ok: true });
+    params.push(req.params.id);
+    db.run(`UPDATE matches SET ${sets.join(', ')} WHERE id = ?`, params);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── Forecasts ─────────────────────────────────────────────────
 router.get('/forecasts/:participantId', async (req, res) => {
   try {
