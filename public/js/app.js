@@ -342,6 +342,7 @@ const App = (() => {
             <input type="number" min="0" max="30" value="${fc.away ?? ''}" placeholder="-"
               data-pid="${pId}" data-mid="${m.id}" data-side="away" ${roAttr} />
           </div>
+          <div class="team-name team-away">${esc(m.away)}</div>
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
             ${badgeHtml}
@@ -349,7 +350,6 @@ const App = (() => {
               ${hasResult ? `<span class="dot dot-played"></span> ${realStr}` : '<span class="dot dot-pending"></span> Por jugarse'}
             </span>
           </div>
-          <div class="team-name team-away">${esc(m.away)}</div>
         </div>`;
       });
 
@@ -409,6 +409,7 @@ const App = (() => {
             <input type="number" min="0" max="30" value="${played ? m.real_away : ''}" placeholder="-"
               data-mid="${m.id}" data-side="away" ${roAttr} />
           </div>
+          <div class="team-name team-away">${esc(m.away)}</div>
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
             <span>
@@ -416,7 +417,6 @@ const App = (() => {
               <span style="font-size:11px;color:var(--text3)">${played ? 'Jugado' : 'Pendiente'}</span>
             </span>
           </div>
-          <div class="team-name team-away">${esc(m.away)}</div>
         </div>`;
       });
 
@@ -607,8 +607,8 @@ const App = (() => {
               <span class="lbl">Real</span>
               <span class="val ${hasResult ? '' : 'pending-val'}">${hasResult ? `${m.real_home}:${m.real_away}` : '-'}</span>
             </div>
-            <div>${scoreBadge(score, hasResult)}</div>
             <div class="team-name team-away">${esc(m.away)}</div>
+            <div>${scoreBadge(score, hasResult)}</div>
           </div>`;
         });
         html += '</div>';
