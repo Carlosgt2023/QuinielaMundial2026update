@@ -1,0 +1,12 @@
+# Dependencias
+node_modules/
+
+# Base de datos local (Railway usa el volumen /data)
+db/quiniela.db
+
+# Variables de entorno
+.env
+
+# Sistema
+.DS_Store
+Thumbs.db
