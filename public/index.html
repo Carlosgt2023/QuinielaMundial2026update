@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quiniela Mundial 2026 | Zseries</title>
+  <link rel="icon" type="image/png" href="/img/pelota.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
@@ -17,9 +18,8 @@
   <!-- ════════════════════════════════════════════════════ -->
   <div class="login-overlay" id="login-overlay">
     <div class="login-card">
-      <div class="login-ball">⚽</div>
-      <h1 class="login-title">Quiniela Zseries</h1>
-      <p class="login-sub">Mundial 2026</p>
+      <img class="login-logo" src="/img/logo_quiniela.png" alt="Quiniela Mundial 2026 | Zseries" />
+      <p class="login-sub">Pronostica · Compite · Gana</p>
 
       <!-- Modo invitado -->
       <button class="btn btn-guest" id="btn-guest">
@@ -49,11 +49,7 @@
   <!-- SIDEBAR -->
   <nav class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-icon">⚽</div>
-      <div>
-        <div class="brand-title">Quiniela Zseries</div>
-        <div class="brand-sub">Mundial 2026</div>
-      </div>
+      <img class="sidebar-logo" src="/img/logo_quiniela.png" alt="Quiniela Mundial 2026 | Zseries" />
     </div>
 
     <!-- Badge de sesión -->
@@ -109,7 +105,7 @@
     <button class="menu-toggle" id="menu-toggle" aria-label="Menú">
       <i class="fa-solid fa-bars"></i>
     </button>
-    <div class="mobile-title">⚽ Quiniela Zseries | Mundial 2026</div>
+    <div class="mobile-title"><img class="mobile-ball" src="/img/pelota.png" alt="" /> Quiniela Zseries | Mundial 2026</div>
     <!-- Badge de modo en mobile -->
     <div class="mobile-mode-badge" id="mobile-mode-badge"></div>
   </header>
@@ -120,13 +116,17 @@
 
     <!-- STANDINGS PAGE -->
     <section class="page active" id="page-standings">
-      <div class="page-header">
+      <div class="home-hero">
+        <img class="home-banner" src="/img/banner.png" alt="Quiniela Mundial 2026 | Zseries" />
+      </div>
+      <div class="page-header standings-header">
+        <img class="spin-ball" src="/img/pelota.png" alt="" />
         <h1>Tabla de posiciones</h1>
       </div>
       <div class="stats-grid" id="stats-grid"></div>
       <div class="card" id="standings-card">
         <div class="card-header">
-          <span><i class="fa-solid fa-ranking-star"></i> Ranking general</span>
+          <span><img class="trophy-icon" src="/img/trofeo.png" alt="" /> Ranking general</span>
           <button class="btn btn-sm btn-outline" onclick="App.loadStandings()">
             <i class="fa-solid fa-rotate-right"></i> Actualizar
           </button>
