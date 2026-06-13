@@ -4,6 +4,10 @@ node_modules/
 # Base de datos local (Railway usa el volumen /data)
 db/quiniela.db
 
+# Respaldos y copias de la base de datos
+db/*.bak-*
+db/quiniela (1).db
+
 # Variables de entorno
 .env
 

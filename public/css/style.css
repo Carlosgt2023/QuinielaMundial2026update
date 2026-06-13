@@ -1069,3 +1069,94 @@ body.guest-mode .admin-only {
   .home-banner { max-height: 150px; }
   .spin-ball { width: 34px; height: 34px; }
 }
+
+/* ════════════════════════════════════════════════════ */
+/*  MARCADORES EN VIVO                                    */
+/* ════════════════════════════════════════════════════ */
+.live-banner {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+.live-banner.is-live {
+  border-color: rgba(229,57,53,0.5);
+  background: linear-gradient(180deg, rgba(229,57,53,0.10), var(--bg2));
+}
+.live-banner-head {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: .5px;
+  color: var(--red);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+}
+.live-banner-head.idle { color: var(--text2); }
+.live-banner-head.idle i { color: var(--cyan); }
+.live-matches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 10px 0 6px;
+}
+.live-match {
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-match b { color: var(--gold2); font-weight: 800; }
+.live-foot { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+/* Punto rojo pulsante */
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 0 rgba(229,57,53,0.7);
+  animation: live-pulse 1.4s infinite;
+}
+@keyframes live-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(229,57,53,0.6); }
+  70%  { box-shadow: 0 0 0 6px rgba(229,57,53,0); }
+  100% { box-shadow: 0 0 0 0 rgba(229,57,53,0); }
+}
+
+/* Chips de estado en filas de partidos */
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  color: #fff;
+  background: var(--red);
+  border-radius: 999px;
+  padding: 2px 8px;
+  text-transform: uppercase;
+}
+.final-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  color: var(--text2);
+  background: var(--bg4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  text-transform: uppercase;
+}

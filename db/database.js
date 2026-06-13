@@ -88,6 +88,10 @@ function ensureMatchColumns() {
   const cols = (db.exec("PRAGMA table_info(matches)")[0]?.values || []).map(r => r[1]);
   if (!cols.includes('home_label')) db.run("ALTER TABLE matches ADD COLUMN home_label TEXT");
   if (!cols.includes('away_label')) db.run("ALTER TABLE matches ADD COLUMN away_label TEXT");
+  // Estado del partido para marcadores en vivo (sincronización con la API):
+  //   SCHEDULED | TIMED | IN_PLAY | PAUSED | FINISHED | POSTPONED | …
+  // En NULL cuando el partido aún no se ha sincronizado nunca.
+  if (!cols.includes('status')) db.run("ALTER TABLE matches ADD COLUMN status TEXT");
 }
 
 function seedMatches() {
@@ -263,4 +267,39 @@ function run(sql, params = []) {
   save();
 }
 
-module.exports = { getDb, all, get, run, save };
+// Aplica en lote las actualizaciones provenientes de la API de marcadores en vivo.
+// `updates` = [{ id, status, [real_home], [real_away] }]. Si una actualización
+// omite real_home/real_away (partido aún no iniciado) se conserva el marcador
+// actual y solo se refresca el estado. Escribe solo las filas que realmente
+// cambian y guarda en disco una sola vez al final.
+// Devuelve { changed, total } para registro/diagnóstico.
+function applyLiveUpdates(updates = []) {
+  if (!db) return { changed: 0, total: 0 };
+  let changed = 0;
+  const stmt = db.prepare(
+    "UPDATE matches SET real_home = ?, real_away = ?, status = ? WHERE id = ?"
+  );
+  for (const u of updates) {
+    const cur = get(
+      "SELECT real_home, real_away, status FROM matches WHERE id = ?",
+      [u.id]
+    );
+    if (!cur) continue;
+    // Si la actualización no trae marcador, preserva el actual.
+    const hasScore = 'real_home' in u && 'real_away' in u;
+    const nextHome = hasScore ? u.real_home : cur.real_home;
+    const nextAway = hasScore ? u.real_away : cur.real_away;
+    const nextStatus = u.status ?? null;
+
+    const sameScore = cur.real_home === nextHome && cur.real_away === nextAway;
+    const sameStatus = (cur.status || null) === nextStatus;
+    if (sameScore && sameStatus) continue;
+    stmt.run([nextHome, nextAway, nextStatus, u.id]);
+    changed++;
+  }
+  stmt.free();
+  if (changed) save();
+  return { changed, total: updates.length };
+}
+
+module.exports = { getDb, all, get, run, save, applyLiveUpdates };

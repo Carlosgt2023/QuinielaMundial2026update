@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db/database');
+const liveScores = require('../services/liveScores');
 
 // ── Auth ──────────────────────────────────────────────────────
 // Simple session-less auth: password checked server-side, token stored client-side.
@@ -132,6 +133,26 @@ router.put('/forecasts/:participantId/:matchId', requireAdmin, async (req, res) 
       ON CONFLICT(participant_id, match_id) DO UPDATE SET home=excluded.home, away=excluded.away
     `, [req.params.participantId, req.params.matchId, rh, ra]);
     res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Live scores ───────────────────────────────────────────────
+// Estado de la sincronización en vivo (para que el frontend muestre el
+// indicador "EN VIVO" y la hora de última actualización). Lectura pública.
+router.get('/live/status', (req, res) => {
+  res.json(liveScores.getStatus());
+});
+
+// Fuerza una sincronización inmediata (solo admin). Útil para refrescar al
+// instante sin esperar al siguiente ciclo del poller.
+router.post('/live/sync', requireAdmin, async (req, res) => {
+  try {
+    if (!liveScores.isEnabled()) {
+      return res.status(409).json({ error: 'Marcadores en vivo desactivados (falta FOOTBALL_API_KEY)' });
+    }
+    const result = await liveScores.safeSync();
+    if (result.ok === false) return res.status(502).json({ error: result.error || 'Error al sincronizar' });
+    res.json(result);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

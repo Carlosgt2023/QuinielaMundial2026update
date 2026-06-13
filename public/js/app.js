@@ -167,6 +167,20 @@ const stageLabel = (code) => (STAGES.find(s => s.code === code)?.label) || code;
 /* Es eliminatoria todo lo que no sea un grupo A–L (nombres de selección editables por admin). */
 const isKnockout = (code) => !GROUPS.includes(code);
 
+/* ── Estados de partido (códigos status.short de API-Football) ──────────
+   En vivo: 1H, HT (medio tiempo), 2H, ET (tiempo extra), BT, P (penales), … */
+const LIVE_STATUSES = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE'];
+const FINISHED_STATUSES = ['FT', 'AET', 'PEN', 'AWD', 'WO'];
+const isLiveStatus = (st) => LIVE_STATUSES.includes(st);
+const isFinishedStatus = (st) => FINISHED_STATUSES.includes(st);
+
+/* Devuelve un chip de estado para un partido (EN VIVO / Final), o '' si no aplica. */
+const liveStatusChip = (m) => {
+  if (isLiveStatus(m.status)) return `<span class="live-chip"><span class="live-dot"></span> EN VIVO</span>`;
+  if (isFinishedStatus(m.status)) return `<span class="final-chip">Final</span>`;
+  return '';
+};
+
 const App = (() => {
   /* ── State ─────────────────────────────────────────── */
   let state = {
@@ -363,6 +377,7 @@ const App = (() => {
           ${teamCell(m, 'away')}
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
+            ${liveStatusChip(m)}
             ${badgeHtml}
             <span style="font-size:11px;color:${hasResult ? 'var(--green)' : 'var(--text3)'}">
               ${hasResult ? `<span class="dot dot-played"></span> ${realStr}` : '<span class="dot dot-pending"></span> Por jugarse'}
@@ -435,6 +450,7 @@ const App = (() => {
           ${teamCell(m, 'away', editTeams)}
           <div class="match-meta">
             <span class="match-date">${m.match_date || ''}</span>
+            ${liveStatusChip(m)}
             <span>
               <span class="dot ${played ? 'dot-played' : 'dot-pending'}"></span>
               <span style="font-size:11px;color:var(--text3)">${played ? 'Jugado' : 'Pendiente'}</span>
@@ -488,6 +504,8 @@ const App = (() => {
         api('GET', '/standings'),
         api('GET', '/matches')
       ]);
+
+      renderLiveBanner(allMatches);
 
       const total = allMatches.length;
       const played = allMatches.filter(m => m.real_home !== null && m.real_away !== null).length;
@@ -637,11 +655,11 @@ const App = (() => {
               <span class="val ${hasFc ? '' : 'pending-val'}">${hasFc ? `${fc.home}:${fc.away}` : '-'}</span>
             </div>
             <div class="score-box real">
-              <span class="lbl">Real</span>
+              <span class="lbl">Real ${isLiveStatus(m.status) ? '<span class="live-dot"></span>' : ''}</span>
               <span class="val ${hasResult ? '' : 'pending-val'}">${hasResult ? `${m.real_home}:${m.real_away}` : '-'}</span>
             </div>
             ${teamCell(m, 'away')}
-            <div>${scoreBadge(score, hasResult)}</div>
+            <div>${scoreBadge(score, hasResult)} ${liveStatusChip(m)}</div>
           </div>`;
         });
         html += '</div>';
@@ -651,6 +669,61 @@ const App = (() => {
     } catch (e) {
       detEl.innerHTML = `<div class="empty-state"><p>${e.message}</p></div>`;
     }
+  };
+
+  /* ── Live scores ────────────────────────────────────────
+     Banner con el estado de la sincronización en vivo y los partidos en curso.
+     Consulta /api/live/status para la hora de última actualización. */
+  const renderLiveBanner = async (allMatches) => {
+    const el = document.getElementById('live-banner');
+    if (!el) return;
+
+    const liveMatches = (allMatches || []).filter(m => isLiveStatus(m.status));
+
+    let status = null;
+    try { status = await api('GET', '/live/status'); } catch (e) { /* opcional */ }
+
+    // Si la sincronización en vivo no está habilitada en el servidor, ocultamos.
+    if (!status || !status.enabled) { el.style.display = 'none'; return; }
+
+    el.style.display = '';
+    const updatedAt = status.lastRunAt
+      ? new Date(status.lastRunAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : '—';
+
+    if (liveMatches.length) {
+      const rows = liveMatches.map(m =>
+        `<span class="live-match"><span class="live-dot"></span> ${esc(m.home)} <b>${m.real_home ?? 0}–${m.real_away ?? 0}</b> ${esc(m.away)}</span>`
+      ).join('');
+      el.className = 'live-banner is-live';
+      el.innerHTML = `
+        <div class="live-banner-head"><span class="live-dot"></span> EN VIVO · ${liveMatches.length} partido(s) en curso</div>
+        <div class="live-matches">${rows}</div>
+        <div class="live-foot">Actualizado ${updatedAt} · se refresca automáticamente</div>`;
+    } else {
+      el.className = 'live-banner';
+      const errNote = status.ok === false ? ' · ⚠ error al sincronizar' : '';
+      el.innerHTML = `
+        <div class="live-banner-head idle"><i class="fa-solid fa-satellite-dish"></i> Marcadores en vivo activos</div>
+        <div class="live-foot">Sin partidos en curso ahora · última comprobación ${updatedAt}${errNote}</div>`;
+    }
+  };
+
+  /* ── Auto-refresco ──────────────────────────────────────
+     Refresca automáticamente las vistas de solo lectura (tabla y detalle)
+     para reflejar los marcadores en vivo sin recargar la página. No toca las
+     páginas con inputs (vaticinios/resultados) para no interrumpir al admin. */
+  const REFRESH_MS = 45000;
+  let refreshTimer = null;
+  const activePageId = () => document.querySelector('.page.active')?.id || '';
+  const startAutoRefresh = () => {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => {
+      if (document.hidden) return;                 // no malgastar red en pestaña oculta
+      const pid = activePageId();
+      if (pid === 'page-standings') loadStandings();
+      else if (pid === 'page-detail') loadDetailBody();
+    }, REFRESH_MS);
   };
 
   /* ── Scoring helper ─────────────────────────────────── */
@@ -757,6 +830,9 @@ const App = (() => {
 
     // Initial page
     await loadStandings();
+
+    // Auto-refresco de vistas de solo lectura para marcadores en vivo
+    startAutoRefresh();
   };
 
   document.addEventListener('DOMContentLoaded', init);
