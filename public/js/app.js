@@ -699,13 +699,13 @@ const App = (() => {
       el.innerHTML = `
         <div class="live-banner-head"><span class="live-dot"></span> EN VIVO · ${liveMatches.length} partido(s) en curso</div>
         <div class="live-matches">${rows}</div>
-        <div class="live-foot">Actualizado ${updatedAt} · se refresca automáticamente</div>`;
+        <div class="live-foot"></div>`;
     } else {
       el.className = 'live-banner';
       const errNote = status.ok === false ? ' · ⚠ error al sincronizar' : '';
       el.innerHTML = `
-        <div class="live-banner-head idle"><i class="fa-solid fa-satellite-dish"></i> Marcadores en vivo activos</div>
-        <div class="live-foot">Sin partidos en curso ahora · última comprobación ${updatedAt}${errNote}</div>`;
+        <div class="live-banner-head idle"><i class="fa-solid fa-satellite-dish"></i></div>
+        <div class="live-foot">Sin partidos en curso ahora</div>`;
     }
   };
 
