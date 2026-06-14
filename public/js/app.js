@@ -705,7 +705,7 @@ const App = (() => {
       const errNote = status.ok === false ? ' · ⚠ error al sincronizar' : '';
       el.innerHTML = `
         <div class="live-banner-head idle"><i class="fa-solid fa-satellite-dish"></i></div>
-        <div class="live-foot">Sin partidos en curso ahora</div>`;
+        <div class="live-foot"></div>`;
     }
   };
 
